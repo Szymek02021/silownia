@@ -39,13 +39,28 @@ export const SettingsModal: React.FC = () => {
 
   const { profile } = state;
 
+  const KNOWN_MODELS = [
+    'gemini-3.8-flash',
+    'gemini-4-hydrogen',
+    'gemini-4-neon',
+    'gemini-4-carbon',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-pro-preview',
+  ];
+  const isCustomModel = !KNOWN_MODELS.includes(profile.geminiModel);
+
   const handleTestKey = async () => {
     setTestingKey(true);
     setTestFeedback(null);
     try {
-      const msg = await testGeminiConnection(profile.geminiApiKey, profile.geminiModel);
+      const msg = await testGeminiConnection(
+        profile.geminiApiKey,
+        profile.geminiModel,
+        profile.geminiThinkingLevel || 'low'
+      );
       setTestFeedback({ ok: true, msg });
-      showToast('Klucz Gemini API działa prawidłowo!', 'emerald');
+      showToast(`Połączono z ${profile.geminiModel}!`, 'emerald');
     } catch (err) {
       setTestFeedback({
         ok: false,
@@ -83,7 +98,7 @@ export const SettingsModal: React.FC = () => {
         <div className="section-header" style={{ marginBottom: 16 }}>
           <div className="section-title">
             <Sparkles size={19} style={{ color: 'var(--accent-violet)' }} />
-            <span>Ustawienia, Gemini AI i Backup</span>
+            <span>Ustawienia, Gemini 3.8 / 4 AI i Backup</span>
           </div>
           <button
             id="btn-close-settings"
@@ -100,12 +115,12 @@ export const SettingsModal: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <KeyRound size={17} style={{ color: '#c77dff' }} />
             <h3 style={{ fontSize: '0.94rem', fontWeight: 700 }}>
-              Klucz Gemini API (AI Vision, OCR BIA &amp; Przepisy)
+              Silnik Gemini 3.8 Flash / Gen 4 (AI Vision, OCR BIA &amp; Przepisy)
             </h3>
           </div>
           <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 10 }}>
             Klucz jest zapisywany wyłącznie lokalnie w Twojej przeglądarce (`localStorage`) na S25 Ultra.
-            Obsługuje skanowanie talerza, zrzuty BIA z Samsung Health oraz szybkie przepisy na resztę makro.
+            Domyślnie aktywny jest najnowszy darmowy model w AI Studio: <strong>gemini-3.8-flash</strong>.
           </p>
 
           <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
@@ -114,7 +129,7 @@ export const SettingsModal: React.FC = () => {
                 id="input-gemini-api-key"
                 type={showKey ? 'text' : 'password'}
                 className="input-glass mono"
-                placeholder="Wklej klucz AIzaSy..."
+                placeholder="Wklej klucz z Google AI Studio..."
                 value={profile.geminiApiKey}
                 onChange={(e) => updateProfile({ geminiApiKey: e.target.value })}
                 style={{ paddingRight: 42 }}
@@ -147,34 +162,81 @@ export const SettingsModal: React.FC = () => {
             </button>
           </div>
 
-          <div className="grid-2" style={{ alignItems: 'center' }}>
+          <div className="grid-2" style={{ marginBottom: 10 }}>
             <div>
               <label className="field-label" htmlFor="select-gemini-model">
-                Model Gemini
+                Model Gemini API
               </label>
               <select
                 id="select-gemini-model"
                 className="input-glass"
-                value={profile.geminiModel}
-                onChange={(e) => updateProfile({ geminiModel: e.target.value })}
+                value={isCustomModel ? '__custom__' : profile.geminiModel}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '__custom__') {
+                    updateProfile({ geminiModel: 'gemini-3.8-flash' });
+                  } else {
+                    updateProfile({ geminiModel: val });
+                  }
+                }}
               >
-                <option value="gemini-2.5-flash">gemini-2.5-flash (Zalecany)</option>
-                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
-                <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+                <option value="gemini-3.8-flash">gemini-3.8-flash (Zalecany • Darmowy tier)</option>
+                <option value="gemini-4-hydrogen">gemini-4-hydrogen (Gen 4 Fast)</option>
+                <option value="gemini-4-neon">gemini-4-neon (Gen 4 Reasoning)</option>
+                <option value="gemini-4-carbon">gemini-4-carbon (Gen 4 Flagship)</option>
+                <option value="gemini-3.6-flash">gemini-3.6-flash (Darmowy tier)</option>
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Ultra-szybki)</option>
+                <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (Pro)</option>
+                <option value="__custom__">Własny identyfikator modelu...</option>
               </select>
             </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', paddingTop: 16 }}>
-              Darmowy klucz wygenerujesz w panelu{' '}
-              <a
-                href="https://aistudio.google.com/app/apikey"
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: '#c77dff', fontWeight: 700 }}
+
+            <div>
+              <label className="field-label" htmlFor="select-thinking-level">
+                Poziom myślenia (Thinking)
+              </label>
+              <select
+                id="select-thinking-level"
+                className="input-glass"
+                value={profile.geminiThinkingLevel || 'medium'}
+                onChange={(e) =>
+                  updateProfile({
+                    geminiThinkingLevel: e.target.value as 'low' | 'medium' | 'high',
+                  })
+                }
               >
-                Google AI Studio
-              </a>
-              .
+                <option value="low">Low — Błyskawiczny (mniej tokenów)</option>
+                <option value="medium">Medium — Zbalansowany (Domyślny 3.8)</option>
+                <option value="high">High — Maksymalna precyzja analizy</option>
+              </select>
             </div>
+          </div>
+
+          <div style={{ marginBottom: 8 }}>
+            <label className="field-label">
+              Aktywny kod modelu (możesz też wpisać dowolny nowy model ręcznie):
+            </label>
+            <input
+              type="text"
+              className="input-glass mono"
+              style={{ minHeight: 38, fontSize: '0.82rem' }}
+              value={profile.geminiModel}
+              onChange={(e) => updateProfile({ geminiModel: e.target.value })}
+              placeholder="np. gemini-3.8-flash"
+            />
+          </div>
+
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+            Darmowy klucz pod `gemini-3.8-flash` wygenerujesz w{' '}
+            <a
+              href="https://aistudio.google.com/app/apikey"
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: '#c77dff', fontWeight: 700 }}
+            >
+              Google AI Studio
+            </a>
+            .
           </div>
 
           {testFeedback && (

@@ -41,7 +41,8 @@ export interface UserProfile {
   baseSteps: number; // 5000
   stepsBonus: number; // 2500 -> 7500
   geminiApiKey: string;
-  geminiModel: string; // 'gemini-2.5-flash'
+  geminiModel: string; // 'gemini-3.8-flash' default
+  geminiThinkingLevel?: 'low' | 'medium' | 'high';
 }
 
 export type MuscleGroup =

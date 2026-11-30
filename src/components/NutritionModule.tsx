@@ -242,7 +242,8 @@ export const NutritionModule: React.FC = () => {
         state.profile.geminiApiKey,
         state.profile.geminiModel,
         compressed.base64Raw,
-        compressed.mimeType
+        compressed.mimeType,
+        state.profile.geminiThinkingLevel || 'medium'
       );
       setVisionResult(result);
       triggerHaptic(80);
@@ -280,7 +281,8 @@ export const NutritionModule: React.FC = () => {
         remProtein,
         remCarbs,
         remFat,
-        activeMode === 'WORK_11_5'
+        activeMode === 'WORK_11_5',
+        state.profile.geminiThinkingLevel || 'low'
       );
       setAiRecipes(res.recipes || []);
     } catch (err) {
@@ -937,7 +939,7 @@ export const NutritionModule: React.FC = () => {
             <div className="section-header">
               <div className="section-title">
                 <Sparkles size={19} style={{ color: '#c77dff' }} />
-                <span>AI Skaner Talerza (Gemini 2.5 Flash)</span>
+                <span>AI Skaner Talerza ({state.profile.geminiModel})</span>
               </div>
               <button
                 type="button"

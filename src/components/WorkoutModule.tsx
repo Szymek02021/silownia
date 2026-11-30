@@ -327,7 +327,8 @@ export const WorkoutModule: React.FC = () => {
         WORKOUT_DAYS_META[selectedWorkoutDay].title,
         recentTonnages,
         Math.round(todayProt || 185),
-        state.profile.currentWeight
+        state.profile.currentWeight,
+        state.profile.geminiThinkingLevel || 'low'
       );
       setAiCoachAdvice(res);
     } catch (err) {

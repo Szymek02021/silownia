@@ -52,7 +52,8 @@ function createDefaultState(): AppPersistedState {
     baseSteps: 5000,
     stepsBonus: 2500,
     geminiApiKey: '',
-    geminiModel: 'gemini-2.5-flash',
+    geminiModel: 'gemini-3.8-flash',
+    geminiThinkingLevel: 'medium',
   };
 
   const initialBia: BiaEntry[] = [
@@ -93,9 +94,13 @@ function loadInitialBootData(): { state: AppPersistedState; syncBanner: string |
     } else {
       const parsed = JSON.parse(raw) as Partial<AppPersistedState>;
       const fallback = createDefaultState();
+      const mergedProfile = { ...fallback.profile, ...(parsed.profile || {}) };
+      if (!mergedProfile.geminiModel || mergedProfile.geminiModel === 'gemini-2.5-flash') {
+        mergedProfile.geminiModel = 'gemini-3.8-flash';
+      }
       base = {
         version: 1,
-        profile: { ...fallback.profile, ...(parsed.profile || {}) },
+        profile: mergedProfile,
         schedule: { ...fallback.schedule, ...(parsed.schedule || {}) },
         workoutSessions: Array.isArray(parsed.workoutSessions)
           ? parsed.workoutSessions
