@@ -1,0 +1,59 @@
+{
+  "name": "REDUKCJA & RZEŹBA PRO",
+  "short_name": "Rzeźba PRO",
+  "description": "Kompletny system redukcji, treningu siłowego PRO, diety 11,5h i analityki BIA Samsung Galaxy Watch Ultra.",
+  "lang": "pl-PL",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09090B",
+  "theme_color": "#09090B",
+  "categories": ["fitness", "health", "lifestyle"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Pulpit Dziś",
+      "short_name": "Dziś",
+      "url": "./?tab=today",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Trening PRO",
+      "short_name": "Trening",
+      "url": "./?tab=workout",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Micha & Skaner",
+      "short_name": "Micha",
+      "url": "./?tab=nutrition",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Progres & BIA",
+      "short_name": "BIA",
+      "url": "./?tab=progress",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
