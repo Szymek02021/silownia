@@ -52,8 +52,9 @@ function createDefaultState(): AppPersistedState {
     baseSteps: 5000,
     stepsBonus: 2500,
     geminiApiKey: '',
-    geminiModel: 'gemini-3.8-flash',
-    geminiThinkingLevel: 'medium',
+    geminiModel: 'gemini-4-hydrogen',
+    geminiThinkingLevel: 'high',
+    geminiAutoFallbackFree: true,
   };
 
   const initialBia: BiaEntry[] = [
@@ -95,8 +96,16 @@ function loadInitialBootData(): { state: AppPersistedState; syncBanner: string |
       const parsed = JSON.parse(raw) as Partial<AppPersistedState>;
       const fallback = createDefaultState();
       const mergedProfile = { ...fallback.profile, ...(parsed.profile || {}) };
-      if (!mergedProfile.geminiModel || mergedProfile.geminiModel === 'gemini-2.5-flash') {
-        mergedProfile.geminiModel = 'gemini-3.8-flash';
+      if (
+        !mergedProfile.geminiModel ||
+        mergedProfile.geminiModel === 'gemini-2.5-flash' ||
+        mergedProfile.geminiModel === 'gemini-3.8-flash'
+      ) {
+        mergedProfile.geminiModel = 'gemini-4-hydrogen';
+        mergedProfile.geminiThinkingLevel = 'high';
+      }
+      if (mergedProfile.geminiAutoFallbackFree === undefined) {
+        mergedProfile.geminiAutoFallbackFree = true;
       }
       base = {
         version: 1,

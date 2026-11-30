@@ -243,7 +243,8 @@ export const NutritionModule: React.FC = () => {
         state.profile.geminiModel,
         compressed.base64Raw,
         compressed.mimeType,
-        state.profile.geminiThinkingLevel || 'medium'
+        state.profile.geminiThinkingLevel || 'high',
+        state.profile.geminiAutoFallbackFree !== false
       );
       setVisionResult(result);
       triggerHaptic(80);
@@ -282,7 +283,8 @@ export const NutritionModule: React.FC = () => {
         remCarbs,
         remFat,
         activeMode === 'WORK_11_5',
-        state.profile.geminiThinkingLevel || 'low'
+        state.profile.geminiThinkingLevel || 'medium',
+        state.profile.geminiAutoFallbackFree !== false
       );
       setAiRecipes(res.recipes || []);
     } catch (err) {

@@ -305,7 +305,8 @@ export const ProgressBiaModule: React.FC = () => {
         state.profile.geminiModel,
         compressed.base64Raw,
         compressed.mimeType,
-        state.profile.geminiThinkingLevel || 'medium'
+        state.profile.geminiThinkingLevel || 'high',
+        state.profile.geminiAutoFallbackFree !== false
       );
       if (res.date) setBiaDate(res.date);
       if (res.weightKg) setBiaWeight(String(res.weightKg));

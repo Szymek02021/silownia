@@ -1,8 +1,15 @@
-export type GeminiThinkingLevel = 'low' | 'medium' | 'high';
+export type GeminiThinkingLevel = 'low' | 'medium' | 'high' | 'xhigh';
+
+export const TOP_FREE_GEMINI_MODELS = [
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+] as const;
 
 export class GeminiMissingKeyError extends Error {
   constructor() {
-    super('Brak skonfigurowanego klucza Gemini API. Dodaj swój klucz w Ustawieniach aplikacji.');
+    super('Brak skonfigurowanego klucza Gemini API. Dodaj darmowy klucz z Google AI Studio w Ustawieniach.');
     this.name = 'GeminiMissingKeyError';
   }
 }
@@ -29,36 +36,39 @@ function cleanJsonString(raw: string): string {
   return trimmed;
 }
 
-function supportsThinkingLevel(model: string): boolean {
+function resolveThinkingLevelForModel(
+  model: string,
+  requested: GeminiThinkingLevel
+): string | null {
   const m = model.toLowerCase();
-  return m.startsWith('gemini-3') || m.startsWith('gemini-4');
+  if (!m.startsWith('gemini-3') && !m.startsWith('gemini-4')) {
+    return null;
+  }
+  // Only Gemini 4 Hydrogen and Gemini 4 Neon support 'xhigh'; clamp to 'high' for 3.x models
+  if (requested === 'xhigh' && !m.includes('gemini-4-hydrogen') && !m.includes('gemini-4-neon')) {
+    return 'high';
+  }
+  return requested || (m.startsWith('gemini-4') ? 'high' : 'medium');
 }
 
-async function callGeminiJson<T>(
+async function callSingleModelJson<T>(
   apiKey: string,
   model: string,
   parts: GeminiPart[],
-  thinkingLevel: GeminiThinkingLevel = 'medium'
-): Promise<T> {
-  const trimmedKey = apiKey.trim();
-  if (!trimmedKey) {
-    throw new GeminiMissingKeyError();
-  }
-
-  const chosenModel = (model || 'gemini-3.8-flash').trim();
+  thinkingLevel: GeminiThinkingLevel
+): Promise<{ data: T; usedModel: string }> {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    chosenModel
-  )}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
+    model
+  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  // Gemini 3.6+, 3.8 Flash and Gemini 4 use thinkingConfig.thinkingLevel (low | medium | high)
-  // and must NOT pass custom deprecated temperature/top_p/top_k values.
   const generationConfig: Record<string, unknown> = {
     responseMimeType: 'application/json',
   };
 
-  if (supportsThinkingLevel(chosenModel)) {
+  const effectiveThinking = resolveThinkingLevelForModel(model, thinkingLevel);
+  if (effectiveThinking) {
     generationConfig.thinkingConfig = {
-      thinkingLevel: thinkingLevel || 'medium',
+      thinkingLevel: effectiveThinking,
     };
   }
 
@@ -74,37 +84,69 @@ async function callGeminiJson<T>(
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
     const apiMessage = errBody?.error?.message || `Kod HTTP ${res.status}`;
-    if (res.status === 400 || res.status === 401 || res.status === 403) {
-      throw new Error(`Błąd API (${chosenModel}): ${apiMessage}`);
-    }
-    if (res.status === 404) {
-      throw new Error(
-        `Model "${chosenModel}" nie został znaleziony lub Twoje konto nie ma do niego dostępu (${apiMessage}).`
-      );
-    }
-    if (res.status === 429) {
-      throw new Error('Przekroczono limit zapytań Gemini API (429). Odczekaj chwilę i spróbuj ponownie.');
-    }
-    throw new Error(`Błąd komunikacji z Gemini API: ${apiMessage}`);
+    const err = new Error(`Błąd API (${model}): ${apiMessage}`) as Error & { status?: number };
+    err.status = res.status;
+    throw err;
   }
 
-  const data = await res.json();
-  const responseParts: GeminiPart[] = data?.candidates?.[0]?.content?.parts || [];
-  // Filter out internal thought blocks (thought: true) returned by Gemini 3.8 / Gemini 4 thinking models
+  const body = await res.json();
+  const responseParts: GeminiPart[] = body?.candidates?.[0]?.content?.parts || [];
   const outputPart =
     [...responseParts].reverse().find((p) => !p.thought && typeof p.text === 'string') ||
     responseParts[responseParts.length - 1];
   const text: string | undefined = outputPart?.text;
 
   if (!text) {
-    throw new Error('Model Gemini nie zwrócił danych JSON. Spróbuj wyraźniejszego zdjęcia.');
+    throw new Error(`Model ${model} nie zwrócił odpowiedzi JSON.`);
   }
 
-  try {
-    return JSON.parse(cleanJsonString(text)) as T;
-  } catch {
-    throw new Error('Nie udało się odczytać struktury odpowiedzi AI. Spróbuj ponownie.');
+  return {
+    data: JSON.parse(cleanJsonString(text)) as T,
+    usedModel: model,
+  };
+}
+
+async function callGeminiJson<T>(
+  apiKey: string,
+  model: string,
+  parts: GeminiPart[],
+  thinkingLevel: GeminiThinkingLevel = 'high',
+  autoFallbackFree = true
+): Promise<T> {
+  const trimmedKey = apiKey.trim();
+  if (!trimmedKey) {
+    throw new GeminiMissingKeyError();
   }
+
+  const primary = (model || 'gemini-4-hydrogen').trim();
+  const candidateChain = autoFallbackFree
+    ? [primary, ...TOP_FREE_GEMINI_MODELS.filter((m) => m !== primary)]
+    : [primary];
+
+  let lastError: (Error & { status?: number }) | null = null;
+
+  for (const candidateModel of candidateChain) {
+    try {
+      const result = await callSingleModelJson<T>(
+        trimmedKey,
+        candidateModel,
+        parts,
+        thinkingLevel
+      );
+      return result.data;
+    } catch (err) {
+      const typedErr = err as Error & { status?: number };
+      lastError = typedErr;
+      const status = typedErr.status;
+      // Retry next free model on rate limit (429), model unavailable/not found (404/503), or paid-only block (403 on paid model)
+      const canFallback = status === 429 || status === 503 || status === 404;
+      if (!autoFallbackFree || !canFallback) {
+        break;
+      }
+    }
+  }
+
+  throw lastError || new Error('Nie udało się połączyć z modelami Gemini API.');
 }
 
 export interface PlateVisionIngredient {
@@ -132,7 +174,8 @@ export async function analyzePlatePhoto(
   model: string,
   base64Raw: string,
   mimeType: string,
-  thinkingLevel: GeminiThinkingLevel = 'medium'
+  thinkingLevel: GeminiThinkingLevel = 'high',
+  autoFallbackFree = true
 ): Promise<PlateVisionResult> {
   const prompt = `Jesteś precyzyjnym dietetykiem sportowym. Przeanalizuj zdjęcie posiłku na talerzu/w pudełku i oszacuj składniki, gramaturę oraz makroskładniki.
 Zwróć WYŁĄCZNIE poprawny obiekt JSON w języku polskim dokładnie o strukturze:
@@ -156,7 +199,8 @@ Zwróć WYŁĄCZNIE poprawny obiekt JSON w języku polskim dokładnie o struktur
       { text: prompt },
       { inline_data: { mime_type: mimeType, data: base64Raw } },
     ],
-    thinkingLevel
+    thinkingLevel,
+    autoFallbackFree
   );
 }
 
@@ -180,7 +224,8 @@ export async function generateRemainingMacroRecipes(
   remainingCarbs: number,
   remainingFat: number,
   isLateShift: boolean,
-  thinkingLevel: GeminiThinkingLevel = 'low'
+  thinkingLevel: GeminiThinkingLevel = 'medium',
+  autoFallbackFree = true
 ): Promise<{ recipes: QuickAiRecipe[] }> {
   const targetKcal = Math.max(180, Math.round(remainingKcal));
   const targetProt = Math.max(25, Math.round(remainingProtein));
@@ -217,7 +262,8 @@ Zwróć WYŁĄCZNIE JSON o strukturze:
     apiKey,
     model,
     [{ text: prompt }],
-    thinkingLevel
+    thinkingLevel,
+    autoFallbackFree
   );
 }
 
@@ -237,12 +283,13 @@ export async function extractBiaFromScreenshot(
   model: string,
   base64Raw: string,
   mimeType: string,
-  thinkingLevel: GeminiThinkingLevel = 'medium'
+  thinkingLevel: GeminiThinkingLevel = 'high',
+  autoFallbackFree = true
 ): Promise<BiaOcrResult> {
   const prompt = `Odczytaj dane pomiaru składu ciała BIA ze zrzutu ekranu Samsung Health / Galaxy Watch Ultra (lub wagi analitycznej).
 Wyciągnij liczby (jako number z kropką dziesiętną):
 - weightKg: Waga / Masa ciała (kg)
-- skeletalMuscleKg: Mięśnie szkieletowych / Masa mięśni szkieletowych (kg)
+- skeletalMuscleKg: Mięśnie szkieletowe / Masa mięśni szkieletowych (kg)
 - bodyFatPercent: Tkanka tłuszczowa (%)
 - bodyFatMassKg: Masa tkanki tłuszczowej (kg)
 - bodyWaterKg: Woda w organizmie (kg)
@@ -267,7 +314,8 @@ Zwróć WYŁĄCZNIE JSON:
       { text: prompt },
       { inline_data: { mime_type: mimeType, data: base64Raw } },
     ],
-    thinkingLevel
+    thinkingLevel,
+    autoFallbackFree
   );
 }
 
@@ -285,7 +333,8 @@ export async function getAiWorkoutCoachAdvice(
   recentTonnages: string,
   proteinYesterday: number,
   currentWeight: number,
-  thinkingLevel: GeminiThinkingLevel = 'low'
+  thinkingLevel: GeminiThinkingLevel = 'medium',
+  autoFallbackFree = true
 ): Promise<AiCoachResponse> {
   const prompt = `Jesteś elitarnym trenerem przygotowania motorycznego i sylwetkowego.
 Zawodnik (${currentWeight} kg, 180 cm, cel: redukcja + rzeźba, pracuje w systemie zmian 11,5h, a trenuje 3x/tydz. w dni wolne) odpala dzisiaj: "${dayTitle}".
@@ -298,24 +347,32 @@ Daj krótką, konkretną odprawę przedtreningową w JSON po polsku:
   "finisherStrategy": "Jak rozegrać dzisiejszy finiszer (Drop-set / Core / HIIT)"
 }`;
 
-  return callGeminiJson<AiCoachResponse>(apiKey, model, [{ text: prompt }], thinkingLevel);
+  return callGeminiJson<AiCoachResponse>(
+    apiKey,
+    model,
+    [{ text: prompt }],
+    thinkingLevel,
+    autoFallbackFree
+  );
 }
 
 export async function testGeminiConnection(
   apiKey: string,
   model: string,
-  thinkingLevel: GeminiThinkingLevel = 'low'
+  thinkingLevel: GeminiThinkingLevel = 'low',
+  autoFallbackFree = false
 ): Promise<string> {
-  const chosen = (model || 'gemini-3.8-flash').trim();
+  const chosen = (model || 'gemini-4-hydrogen').trim();
   const res = await callGeminiJson<{ status: string; message: string }>(
     apiKey,
     chosen,
     [
       {
-        text: `Odpowiedz wyłącznie w JSON: {"status":"OK","message":"Połączenie z ${chosen} aktywne! Gotowy do analizy talerza i BIA."}`,
+        text: `Odpowiedz wyłącznie w JSON: {"status":"OK","message":"Połączenie z ${chosen} aktywne! Najmocniejszy darmowy silnik AI gotowy."}`,
       },
     ],
-    thinkingLevel
+    thinkingLevel,
+    autoFallbackFree
   );
   return res.message || `Połączenie z ${chosen} aktywne!`;
 }

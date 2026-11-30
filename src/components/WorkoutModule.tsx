@@ -328,7 +328,8 @@ export const WorkoutModule: React.FC = () => {
         recentTonnages,
         Math.round(todayProt || 185),
         state.profile.currentWeight,
-        state.profile.geminiThinkingLevel || 'low'
+        state.profile.geminiThinkingLevel || 'medium',
+        state.profile.geminiAutoFallbackFree !== false
       );
       setAiCoachAdvice(res);
     } catch (err) {

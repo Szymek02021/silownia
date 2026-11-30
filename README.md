@@ -20,7 +20,7 @@ Kompletna, mobilna aplikacja webowa **PWA (Mobile-First)** zaprojektowana i zopt
 3. **Micha PRO + Skanery EAN/AI + Ratunek 11,5h**
    - Przełącznik pór posiłków: `Dzień w pracy 11,5h` (`08:00 / 13:30 / 17:30 / 21:45`) vs `Dzień wolny / treningowy`.
    - **Skaner Kodów Kreskowych EAN** (`html5-qrcode` + darmowe API **Open Food Facts**) z obsługą ręcznego dodania i zapamiętania nieznanego produktu.
-   - **Skaner Zdjęcia Talerza (AI Vision — `gemini-3.8-flash` / `gemini-4-*`)**.
+   - **Skaner Zdjęcia Talerza (AI Vision — domyślnie topowy darmowy `gemini-4-hydrogen` z automatyczną kaskadą na `gemini-3.8-flash` / `3.6-flash`)**.
    - **Ratunek na zmianie 11,5h**: gotowe zestawy wysokobiałkowe z Żabki, Biedronki i galerii dodawane jednym kliknięciem.
    - **Co zjeść za resztę makro? (AI)**: 3 przepisy w 5 minut wygenerowane dokładnie pod pozostałe kalorie i białko.
    - **Tracker wody**: 7 klikalnych butelek po `0,5 L` (`3,5 L`).
@@ -30,7 +30,7 @@ Kompletna, mobilna aplikacja webowa **PWA (Mobile-First)** zaprojektowana i zopt
    - Szybki edytor „pędzla” do układania grafiku na **Styczeń 2027** i kolejne miesiące w kilkanaście sekund.
 
 5. **Progres, Samsung Watch Ultra (BIA) i Suwak Przed / Po**
-   - **AI OCR Zrzutów BIA z Samsung Health** (`gemini-3.8-flash`).
+   - **AI OCR Zrzutów BIA z Samsung Health** (`gemini-4-hydrogen` • 0 zł w Google AI Studio).
    - **Importer CSV / JSON z Samsung Health** (`body_composition`, `pedometer_day_summary`).
    - **Auto-Sync przez URL** (`?sync=1&weight=106.5&muscle=44.2&fat=26.4&bmr=2180&steps=8400`) z instrukcją pod MacroDroid / Tryby i Procedury Samsung na S25 Ultra.
    - Interaktywne wykresy `Chart.js` (waga, mięśnie szkieletowe, % tłuszczu, obwód pasa).

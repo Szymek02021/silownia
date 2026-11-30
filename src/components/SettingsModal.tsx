@@ -40,13 +40,12 @@ export const SettingsModal: React.FC = () => {
   const { profile } = state;
 
   const KNOWN_MODELS = [
-    'gemini-3.8-flash',
     'gemini-4-hydrogen',
-    'gemini-4-neon',
-    'gemini-4-carbon',
+    'gemini-3.8-flash',
     'gemini-3.6-flash',
     'gemini-3.5-flash-lite',
-    'gemini-3.1-pro-preview',
+    'gemini-4-neon',
+    'gemini-4-carbon',
   ];
   const isCustomModel = !KNOWN_MODELS.includes(profile.geminiModel);
 
@@ -57,7 +56,8 @@ export const SettingsModal: React.FC = () => {
       const msg = await testGeminiConnection(
         profile.geminiApiKey,
         profile.geminiModel,
-        profile.geminiThinkingLevel || 'low'
+        profile.geminiThinkingLevel || 'low',
+        Boolean(profile.geminiAutoFallbackFree)
       );
       setTestFeedback({ ok: true, msg });
       showToast(`Połączono z ${profile.geminiModel}!`, 'emerald');
@@ -98,7 +98,7 @@ export const SettingsModal: React.FC = () => {
         <div className="section-header" style={{ marginBottom: 16 }}>
           <div className="section-title">
             <Sparkles size={19} style={{ color: 'var(--accent-violet)' }} />
-            <span>Ustawienia, Gemini 3.8 / 4 AI i Backup</span>
+            <span>Ustawienia, Gemini 4 AI i Backup</span>
           </div>
           <button
             id="btn-close-settings"
@@ -115,12 +115,16 @@ export const SettingsModal: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <KeyRound size={17} style={{ color: '#c77dff' }} />
             <h3 style={{ fontSize: '0.94rem', fontWeight: 700 }}>
-              Silnik Gemini 3.8 Flash / Gen 4 (AI Vision, OCR BIA &amp; Przepisy)
+              Topowy Darmowy Silnik: Gemini 4 Hydrogen (0 zł w AI Studio)
             </h3>
           </div>
           <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 10 }}>
-            Klucz jest zapisywany wyłącznie lokalnie w Twojej przeglądarce (`localStorage`) na S25 Ultra.
-            Domyślnie aktywny jest najnowszy darmowy model w AI Studio: <strong>gemini-3.8-flash</strong>.
+            Ustawiony jest <strong>najpotężniejszy darmowy model w Google AI Studio</strong>:{' '}
+            <strong className="mono" style={{ color: '#34d399' }}>
+              gemini-4-hydrogen
+            </strong>{' '}
+            (Generacja 4, bez podpinania karty!). Gdyby skończył się dzienny darmowy limit, kaskada
+            automatycznie przełączy się na darmowe `gemini-3.8-flash` → `3.6-flash` → `3.5-flash-lite`.
           </p>
 
           <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
@@ -129,7 +133,7 @@ export const SettingsModal: React.FC = () => {
                 id="input-gemini-api-key"
                 type={showKey ? 'text' : 'password'}
                 className="input-glass mono"
-                placeholder="Wklej klucz z Google AI Studio..."
+                placeholder="Wklej darmowy klucz z Google AI Studio..."
                 value={profile.geminiApiKey}
                 onChange={(e) => updateProfile({ geminiApiKey: e.target.value })}
                 style={{ paddingRight: 42 }}
@@ -174,43 +178,79 @@ export const SettingsModal: React.FC = () => {
                 onChange={(e) => {
                   const val = e.target.value;
                   if (val === '__custom__') {
-                    updateProfile({ geminiModel: 'gemini-3.8-flash' });
+                    updateProfile({ geminiModel: 'gemini-4-hydrogen' });
                   } else {
                     updateProfile({ geminiModel: val });
                   }
                 }}
               >
-                <option value="gemini-3.8-flash">gemini-3.8-flash (Zalecany • Darmowy tier)</option>
-                <option value="gemini-4-hydrogen">gemini-4-hydrogen (Gen 4 Fast)</option>
-                <option value="gemini-4-neon">gemini-4-neon (Gen 4 Reasoning)</option>
-                <option value="gemini-4-carbon">gemini-4-carbon (Gen 4 Flagship)</option>
-                <option value="gemini-3.6-flash">gemini-3.6-flash (Darmowy tier)</option>
-                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Ultra-szybki)</option>
-                <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (Pro)</option>
-                <option value="__custom__">Własny identyfikator modelu...</option>
+                <option value="gemini-4-hydrogen">
+                  gemini-4-hydrogen (TOP #1 DARMOWY • Gen 4!)
+                </option>
+                <option value="gemini-3.8-flash">
+                  gemini-3.8-flash (TOP #2 DARMOWY • 3.8 Flash)
+                </option>
+                <option value="gemini-3.6-flash">
+                  gemini-3.6-flash (DARMOWY • Wysoki limit)
+                </option>
+                <option value="gemini-3.5-flash-lite">
+                  gemini-3.5-flash-lite (DARMOWY • Ultra-szybki)
+                </option>
+                <option value="gemini-4-neon">gemini-4-neon (Tylko płatny plan API)</option>
+                <option value="gemini-4-carbon">gemini-4-carbon (Tylko płatny plan API)</option>
+                <option value="__custom__">Własny kod modelu...</option>
               </select>
             </div>
 
             <div>
               <label className="field-label" htmlFor="select-thinking-level">
-                Poziom myślenia (Thinking)
+                Poziom myślenia (Thinking Gen 4)
               </label>
               <select
                 id="select-thinking-level"
                 className="input-glass"
-                value={profile.geminiThinkingLevel || 'medium'}
+                value={profile.geminiThinkingLevel || 'high'}
                 onChange={(e) =>
                   updateProfile({
-                    geminiThinkingLevel: e.target.value as 'low' | 'medium' | 'high',
+                    geminiThinkingLevel: e.target.value as 'low' | 'medium' | 'high' | 'xhigh',
                   })
                 }
               >
-                <option value="low">Low — Błyskawiczny (mniej tokenów)</option>
-                <option value="medium">Medium — Zbalansowany (Domyślny 3.8)</option>
-                <option value="high">High — Maksymalna precyzja analizy</option>
+                <option value="low">Low — Błyskawiczny</option>
+                <option value="medium">Medium — Zbalansowany</option>
+                <option value="high">High — Domyślny Gen 4 Hydrogen</option>
+                <option value="xhigh">X-High — Maksymalna moc (4 Hydrogen)</option>
               </select>
             </div>
           </div>
+
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              padding: '9px 11px',
+              borderRadius: 11,
+              background: 'rgba(16, 185, 129, 0.12)',
+              border: '1px solid var(--accent-emerald-border)',
+              marginBottom: 10,
+              cursor: 'pointer',
+              fontSize: '0.77rem',
+            }}
+          >
+            <span>
+              <strong>Kaskada Darmowych Modeli (0 zł non-stop):</strong> gdy dzienny limit{' '}
+              <code className="mono">4-hydrogen</code> się wyczerpie, przełącz automatycznie na{' '}
+              <code className="mono">3.8-flash</code> → <code className="mono">3.6-flash</code>
+            </span>
+            <input
+              type="checkbox"
+              checked={profile.geminiAutoFallbackFree !== false}
+              onChange={(e) => updateProfile({ geminiAutoFallbackFree: e.target.checked })}
+              style={{ width: 19, height: 19, accentColor: '#10b981', flexShrink: 0 }}
+            />
+          </label>
 
           <div style={{ marginBottom: 8 }}>
             <label className="field-label">
@@ -222,19 +262,19 @@ export const SettingsModal: React.FC = () => {
               style={{ minHeight: 38, fontSize: '0.82rem' }}
               value={profile.geminiModel}
               onChange={(e) => updateProfile({ geminiModel: e.target.value })}
-              placeholder="np. gemini-3.8-flash"
+              placeholder="np. gemini-4-hydrogen"
             />
           </div>
 
           <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-            Darmowy klucz pod `gemini-3.8-flash` wygenerujesz w{' '}
+            Darmowy klucz API (bez karty płatniczej) pobierzesz na stronie{' '}
             <a
               href="https://aistudio.google.com/app/apikey"
               target="_blank"
               rel="noreferrer"
               style={{ color: '#c77dff', fontWeight: 700 }}
             >
-              Google AI Studio
+              Google AI Studio (aistudio.google.com)
             </a>
             .
           </div>
